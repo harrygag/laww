@@ -9,6 +9,9 @@ export interface Document {
   pageCount?: number;
   fileSize: number;
   uploadedBy?: string;
+
+  // Legacy fields
+  fileUrl?: string;
 }
 
 export type DocumentCategory =
@@ -21,4 +24,16 @@ export type DocumentCategory =
   | 'discovery'
   | 'billing'
   | 'redacted'
-  | 'other';
+  | 'other'
+  | 'police_reports'
+  | 'contracts'
+  | 'evidence'
+  // Legacy category names
+  | 'Medical Records'
+  | 'Discovery'
+  | 'Police Report'
+  | 'Contract'
+  | 'Correspondence'
+  | 'Evidence'
+  | 'Court Filing'
+  | 'Other';

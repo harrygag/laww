@@ -23,7 +23,7 @@ export default function Dashboard() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [filters, setFilters] = useState<CaseFilters>({});
   const [sort, setSort] = useState<CaseSort>({
-    field: 'dateModified',
+    field: 'updatedAt',
     direction: 'desc',
   });
   const [searchQuery, setSearchQuery] = useState('');

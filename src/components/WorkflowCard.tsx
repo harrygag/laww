@@ -50,7 +50,7 @@ export default function WorkflowCard({ workflow, promptCount, onPreview, onWebho
             <span className="text-3xl">{workflow.icon}</span>
             <div>
               <h3 className="text-lg font-semibold text-gray-900">{workflow.name}</h3>
-              <span className={`inline-block px-2 py-1 text-xs font-medium rounded-full mt-1 ${getGroupColor(workflow.group)}`}>
+              <span className={`inline-block px-2 py-1 text-xs font-medium rounded-full mt-1 ${getGroupColor(workflow.group || '')}`}>
                 {workflow.group}
               </span>
             </div>
@@ -84,10 +84,10 @@ export default function WorkflowCard({ workflow, promptCount, onPreview, onWebho
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
               </svg>
-              <span>{workflow.inputs.length} inputs</span>
+              <span>{workflow.inputs ? Object.keys(workflow.inputs).length : 0} inputs</span>
             </span>
           </div>
-          <span className="text-xs">Updated {workflow.updated}</span>
+          <span className="text-xs">Updated {workflow.updated ? new Date(workflow.updated).toLocaleDateString() : 'N/A'}</span>
         </div>
       </div>
 

@@ -67,9 +67,9 @@ export default function WorkflowLibrary() {
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       filtered = filtered.filter(w =>
-        w.name.toLowerCase().includes(query) ||
-        w.description.toLowerCase().includes(query) ||
-        w.group.toLowerCase().includes(query)
+        w.name?.toLowerCase().includes(query) ||
+        w.description?.toLowerCase().includes(query) ||
+        w.group?.toLowerCase().includes(query)
       );
     }
 
@@ -77,11 +77,11 @@ export default function WorkflowLibrary() {
     filtered.sort((a, b) => {
       switch (sortOption) {
         case 'name':
-          return a.name.localeCompare(b.name);
+          return (a.name || '').localeCompare(b.name || '');
         case 'date':
-          return new Date(b.updated).getTime() - new Date(a.updated).getTime();
+          return (new Date(b.updated || 0).getTime()) - (new Date(a.updated || 0).getTime());
         case 'group':
-          return a.group.localeCompare(b.group);
+          return (a.group || '').localeCompare(b.group || '');
         default:
           return 0;
       }
@@ -261,7 +261,7 @@ export default function WorkflowLibrary() {
             prompts={getWorkflowPrompts(selectedWorkflow.id)}
             isOpen={viewerOpen}
             onClose={() => setViewerOpen(false)}
-            workflowName={selectedWorkflow.name}
+            workflowName={selectedWorkflow.name || 'Workflow'}
             gumloopWorkflowId={selectedWorkflow.gumloopWorkflowId}
           />
 

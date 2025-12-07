@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
-import { WorkflowExecution, WorkflowStatus, FactCheckerStatus } from '../types/case';
+import { WorkflowExecution, WorkflowStatus } from '../types/case';
 
 interface WorkflowResultsProps {
   caseId: string;
@@ -67,14 +67,12 @@ export default function WorkflowResults({ caseId }: WorkflowResultsProps) {
     }
   };
 
-  const getFactCheckerColor = (status?: FactCheckerStatus) => {
+  const getFactCheckerColor = (status?: 'APPROVED' | 'REVISION_NEEDED') => {
     switch (status) {
       case 'APPROVED':
         return 'bg-green-100 text-green-800';
       case 'REVISION_NEEDED':
         return 'bg-orange-100 text-orange-800';
-      case 'PENDING':
-        return 'bg-gray-100 text-gray-800';
       default:
         return 'bg-gray-100 text-gray-800';
     }
@@ -174,7 +172,7 @@ export default function WorkflowResults({ caseId }: WorkflowResultsProps) {
                 <tr key={workflow.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm font-medium text-gray-900">
-                      {getWorkflowName(workflow.workflowType)}
+                      {getWorkflowName(workflow.workflowType || workflow.workflowId)}
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
@@ -192,13 +190,13 @@ export default function WorkflowResults({ caseId }: WorkflowResultsProps) {
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    {workflow.factChecker && (
+                    {workflow.factCheck && (
                       <span
                         className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getFactCheckerColor(
-                          workflow.factChecker.status
+                          workflow.factCheck.status
                         )}`}
                       >
-                        {workflow.factChecker.status}
+                        {workflow.factCheck.status}
                       </span>
                     )}
                   </td>
@@ -237,7 +235,7 @@ export default function WorkflowResults({ caseId }: WorkflowResultsProps) {
               <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 z-10">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xl font-semibold text-gray-900">
-                    {getWorkflowName(selectedWorkflow.workflowType)} - Results
+                    {getWorkflowName(selectedWorkflow.workflowType || selectedWorkflow.workflowId)} - Results
                   </h2>
                   <button
                     onClick={() => setSelectedWorkflow(null)}
@@ -282,16 +280,16 @@ export default function WorkflowResults({ caseId }: WorkflowResultsProps) {
                         : 'N/A'}
                     </p>
                   </div>
-                  {selectedWorkflow.factChecker && (
+                  {selectedWorkflow.factCheck && (
                     <div>
                       <span className="text-sm font-medium text-gray-500">Fact Checker:</span>
                       <p>
                         <span
                           className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getFactCheckerColor(
-                            selectedWorkflow.factChecker.status
+                            selectedWorkflow.factCheck.status
                           )}`}
                         >
-                          {selectedWorkflow.factChecker.status}
+                          {selectedWorkflow.factCheck.status}
                         </span>
                       </p>
                     </div>
@@ -302,7 +300,7 @@ export default function WorkflowResults({ caseId }: WorkflowResultsProps) {
                 <div>
                   <h3 className="text-sm font-medium text-gray-900 mb-2">Inputs:</h3>
                   <pre className="bg-gray-50 p-4 rounded-lg text-xs overflow-x-auto">
-                    {JSON.stringify(selectedWorkflow.inputs, null, 2)}
+                    {JSON.stringify(selectedWorkflow.input, null, 2)}
                   </pre>
                 </div>
 
@@ -318,12 +316,19 @@ export default function WorkflowResults({ caseId }: WorkflowResultsProps) {
                   </div>
                 </div>
 
-                {/* Fact Checker Feedback */}
-                {selectedWorkflow.factChecker?.feedback && (
+                {/* Fact Checker Issues */}
+                {selectedWorkflow.factCheck?.issues && selectedWorkflow.factCheck.issues.length > 0 && (
                   <div>
-                    <h3 className="text-sm font-medium text-gray-900 mb-2">Fact Checker Feedback:</h3>
-                    <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg">
-                      <p className="text-sm text-gray-900">{selectedWorkflow.factChecker.feedback}</p>
+                    <h3 className="text-sm font-medium text-gray-900 mb-2">Fact Checker Issues:</h3>
+                    <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg space-y-2">
+                      {selectedWorkflow.factCheck.issues.map((issue, idx) => (
+                        <div key={idx} className="text-sm">
+                          <span className="font-medium">{issue.type}:</span> {issue.description}
+                          <span className={`ml-2 text-xs ${issue.severity === 'high' ? 'text-red-600' : issue.severity === 'medium' ? 'text-yellow-600' : 'text-blue-600'}`}>
+                            ({issue.severity})
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}

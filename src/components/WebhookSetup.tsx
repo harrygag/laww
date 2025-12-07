@@ -275,7 +275,7 @@ callWorkflow();`;
                 <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
                   {Object.entries(workflow.outputs).map(([key, description]) => (
                     <li key={key}>
-                      <code className="text-purple-600 font-mono">{key}</code>: {description}
+                      <code className="text-purple-600 font-mono">{key}</code>: {String(description)}
                     </li>
                   ))}
                 </ul>

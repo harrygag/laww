@@ -61,8 +61,8 @@ export default function CaseList({ filters, sort }: CaseListProps) {
           filteredCases = casesData.filter(
             (c) =>
               c.name.toLowerCase().includes(searchLower) ||
-              c.plaintiff.toLowerCase().includes(searchLower) ||
-              c.defendant.toLowerCase().includes(searchLower)
+              c.plaintiff?.toLowerCase().includes(searchLower) ||
+              c.defendant?.toLowerCase().includes(searchLower)
           );
         }
 

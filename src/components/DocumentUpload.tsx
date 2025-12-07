@@ -3,7 +3,7 @@ import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { collection, addDoc, Timestamp } from 'firebase/firestore';
 import { storage, db } from '../config/firebase';
 import { useAuth } from '../hooks/useAuth';
-import { DocumentCategory } from '../types/case';
+import { DocumentCategory } from '../types/document';
 
 interface DocumentUploadProps {
   caseId: string;

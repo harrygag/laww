@@ -1,0 +1,193 @@
+{
+  "name": "Letter Drafting Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "letter-drafting",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "letter-drafting-webhook"
+    },
+    {
+      "parameters": {
+        "functionCode": "// Validate webhook security\nconst apiKey = $input.item.json.headers['x-api-key'];\nconst expectedKey = 'laww-webhook-secret-2025';\n\nif (apiKey !== expectedKey) {\n  throw new Error('Unauthorized: Invalid API key');\n}\n\n// Extract and validate input\nconst { caseId, workflowData, userId } = $input.item.json.body;\n\nif (!caseId || !userId) {\n  throw new Error('Missing required fields: caseId, userId');\n}\n\nreturn {\n  caseId,\n  userId,\n  workflowData: workflowData || {},\n  timestamp: new Date().toISOString()\n};"
+      },
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://firestore.googleapis.com/v1/projects/laww-aecab/databases/(default)/documents/cases/={{$json.caseId}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {}
+      },
+      "name": "Fetch Case Data from Firestore",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Extract Firestore document fields\nconst firestoreDoc = $input.item.json.fields || {};\n\n// Convert Firestore data structure to usable format\nconst caseData = {\n  caseId: $input.item.json.name.split('/').pop(),\n  clientName: firestoreDoc.clientName?.stringValue || '',\n  caseType: firestoreDoc.caseType?.stringValue || '',\n  caseDescription: firestoreDoc.description?.stringValue || '',\n  dateCreated: firestoreDoc.dateCreated?.timestampValue || '',\n  documents: firestoreDoc.documents?.arrayValue?.values?.map(d => d.stringValue) || [],\n  parties: firestoreDoc.parties?.arrayValue?.values?.map(p => p.stringValue) || []\n};\n\nreturn {\n  ...caseData,\n  userId: $node['Validate Input'].json.userId,\n  workflowData: $node['Validate Input'].json.workflowData,\n  timestamp: $node['Validate Input'].json.timestamp\n};"
+      },
+      "name": "Transform Case Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{$credentials.apiKey}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 4096
+            },
+            {
+              "name": "messages",
+              "value": "={{[{\"role\": \"user\", \"content\": `You are a legal assistant drafting a letter for a Texas personal injury law firm.\\n\\nCase Information:\\n- Case ID: ${$json.caseId}\\n- Client Name: ${$json.clientName}\\n- Case Type: ${$json.caseType}\\n- Case Description: ${$json.caseDescription}\\n\\nWorkflow Data:\\n${JSON.stringify($json.workflowData, null, 2)}\\n\\nTask: Draft a professional letter based on the case information and workflow data provided. Include proper legal citations where applicable. Format the letter professionally with proper salutations and signatures.\\n\\nReturn ONLY the letter content in plain text format.`}]}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Primary Agent - Draft Letter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Extract Claude's response\nconst claudeResponse = $input.item.json;\nconst letterContent = claudeResponse.content?.[0]?.text || '';\n\nreturn {\n  caseId: $node['Transform Case Data'].json.caseId,\n  letterContent,\n  caseData: $node['Transform Case Data'].json,\n  timestamp: $node['Validate Input'].json.timestamp\n};"
+      },
+      "name": "Extract Letter Content",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "x-api-key",
+              "value": "={{$credentials.apiKey}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-5-sonnet-20241022"
+            },
+            {
+              "name": "max_tokens",
+              "value": 2048
+            },
+            {
+              "name": "messages",
+              "value": "={{[{\"role\": \"user\", \"content\": `You are a legal fact-checker verifying citations and legal accuracy.\\n\\nLetter to Verify:\\n${$json.letterContent}\\n\\nCase Information:\\n${JSON.stringify($json.caseData, null, 2)}\\n\\nTask: Review this letter and verify:\\n1. All legal citations are properly formatted\\n2. Case law references are accurate\\n3. Facts align with case data\\n4. No misrepresentations or errors\\n\\nRespond in JSON format:\\n{\\n  \"status\": \"APPROVED\" or \"REVISION_NEEDED\",\\n  \"issues\": [list of issues found, if any],\\n  \"suggestions\": [list of suggested corrections],\\n  \"confidence\": 0-100\\n}`}]}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Fact Checker - Verify Citations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Extract fact checker response\nconst factCheckerRaw = $input.item.json;\nconst factCheckerText = factCheckerRaw.content?.[0]?.text || '{}';\n\nlet factChecker;\ntry {\n  // Try to parse JSON from the response\n  const jsonMatch = factCheckerText.match(/\\{[\\s\\S]*\\}/);\n  factChecker = JSON.parse(jsonMatch ? jsonMatch[0] : factCheckerText);\n} catch (e) {\n  factChecker = {\n    status: 'ERROR',\n    issues: ['Failed to parse fact checker response'],\n    suggestions: [],\n    confidence: 0\n  };\n}\n\nreturn {\n  status: 'success',\n  result: {\n    letterContent: $node['Extract Letter Content'].json.letterContent,\n    caseId: $node['Extract Letter Content'].json.caseId\n  },\n  factChecker: factChecker,\n  timestamp: $node['Validate Input'].json.timestamp\n};"
+      },
+      "name": "Format Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}"
+      },
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1850, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [[{"node": "Validate Input", "type": "main", "index": 0}]]
+    },
+    "Validate Input": {
+      "main": [[{"node": "Fetch Case Data from Firestore", "type": "main", "index": 0}]]
+    },
+    "Fetch Case Data from Firestore": {
+      "main": [[{"node": "Transform Case Data", "type": "main", "index": 0}]]
+    },
+    "Transform Case Data": {
+      "main": [[{"node": "Primary Agent - Draft Letter", "type": "main", "index": 0}]]
+    },
+    "Primary Agent - Draft Letter": {
+      "main": [[{"node": "Extract Letter Content", "type": "main", "index": 0}]]
+    },
+    "Extract Letter Content": {
+      "main": [[{"node": "Fact Checker - Verify Citations", "type": "main", "index": 0}]]
+    },
+    "Fact Checker - Verify Citations": {
+      "main": [[{"node": "Format Response", "type": "main", "index": 0}]]
+    },
+    "Format Response": {
+      "main": [[{"node": "Webhook Response", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

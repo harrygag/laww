@@ -1,0 +1,144 @@
+{
+  "name": "Calendar Scheduling Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "calendar-scheduling",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "calendar-scheduling-webhook"
+    },
+    {
+      "parameters": {
+        "functionCode": "const apiKey = $input.item.json.headers['x-api-key'];\nif (apiKey !== 'laww-webhook-secret-2025') {\n  throw new Error('Unauthorized: Invalid API key');\n}\nconst { caseId, workflowData, userId } = $input.item.json.body;\nif (!caseId || !userId) {\n  throw new Error('Missing required fields: caseId, userId');\n}\nreturn { caseId, userId, workflowData: workflowData || {}, timestamp: new Date().toISOString() };"
+      },
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://firestore.googleapis.com/v1/projects/laww-aecab/databases/(default)/documents/cases/={{$json.caseId}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {}
+      },
+      "name": "Fetch Case Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const firestoreDoc = $input.item.json.fields || {};\nconst caseData = {\n  caseId: $input.item.json.name.split('/').pop(),\n  clientName: firestoreDoc.clientName?.stringValue || '',\n  caseType: firestoreDoc.caseType?.stringValue || '',\n  importantDates: firestoreDoc.importantDates?.arrayValue?.values?.map(d => d.stringValue) || [],\n  deadlines: firestoreDoc.deadlines?.arrayValue?.values?.map(d => d.stringValue) || []\n};\nreturn { ...caseData, userId: $node['Validate Input'].json.userId, workflowData: $node['Validate Input'].json.workflowData };"
+      },
+      "name": "Transform Case Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 2048},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Create calendar events for legal case deadlines and appointments.\\n\\nCase: ${$json.caseId}\\nClient: ${$json.clientName}\\nType: ${$json.caseType}\\nExisting Deadlines: ${JSON.stringify($json.deadlines)}\\n\\nRequest: ${JSON.stringify($json.workflowData)}\\n\\nGenerate calendar events in JSON format:\\n[{\\n  \"title\": \"event title\",\\n  \"date\": \"YYYY-MM-DD\",\\n  \"time\": \"HH:MM\",\\n  \"duration\": \"minutes\",\\n  \"description\": \"details\",\\n  \"location\": \"location\",\\n  \"attendees\": [\"email@example.com\"]\\n}]`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Primary Agent - Create Events",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const claudeResponse = $input.item.json;\nconst eventsText = claudeResponse.content?.[0]?.text || '[]';\nlet events;\ntry {\n  const jsonMatch = eventsText.match(/\\[[\\s\\S]*\\]/);\n  events = JSON.parse(jsonMatch ? jsonMatch[0] : eventsText);\n} catch (e) {\n  events = [];\n}\nreturn { caseId: $node['Transform Case Data'].json.caseId, events, caseData: $node['Transform Case Data'].json };"
+      },
+      "name": "Extract Events",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 1024},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Verify calendar events for conflicts and accuracy.\\n\\nProposed Events:\\n${JSON.stringify($json.events, null, 2)}\\n\\nExisting Deadlines:\\n${JSON.stringify($json.caseData.deadlines, null, 2)}\\n\\nCheck for:\\n1. Scheduling conflicts\\n2. Deadline compliance\\n3. Proper notice periods\\n\\nRespond in JSON:\\n{\\n  \"status\": \"APPROVED\" or \"REVISION_NEEDED\",\\n  \"conflicts\": [],\\n  \"suggestions\": [],\\n  \"confidence\": 0-100\\n}`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Fact Checker - Check Conflicts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const factCheckerRaw = $input.item.json;\nconst factCheckerText = factCheckerRaw.content?.[0]?.text || '{}';\nlet factChecker;\ntry {\n  const jsonMatch = factCheckerText.match(/\\{[\\s\\S]*\\}/);\n  factChecker = JSON.parse(jsonMatch ? jsonMatch[0] : factCheckerText);\n} catch (e) {\n  factChecker = { status: 'ERROR', conflicts: [], suggestions: [], confidence: 0 };\n}\nreturn { status: 'success', result: { events: $node['Extract Events'].json.events, caseId: $node['Extract Events'].json.caseId }, factChecker };"
+      },
+      "name": "Format Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}"
+      },
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1850, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {"main": [[{"node": "Validate Input", "type": "main", "index": 0}]]},
+    "Validate Input": {"main": [[{"node": "Fetch Case Data", "type": "main", "index": 0}]]},
+    "Fetch Case Data": {"main": [[{"node": "Transform Case Data", "type": "main", "index": 0}]]},
+    "Transform Case Data": {"main": [[{"node": "Primary Agent - Create Events", "type": "main", "index": 0}]]},
+    "Primary Agent - Create Events": {"main": [[{"node": "Extract Events", "type": "main", "index": 0}]]},
+    "Extract Events": {"main": [[{"node": "Fact Checker - Check Conflicts", "type": "main", "index": 0}]]},
+    "Fact Checker - Check Conflicts": {"main": [[{"node": "Format Response", "type": "main", "index": 0}]]},
+    "Format Response": {"main": [[{"node": "Webhook Response", "type": "main", "index": 0}]]}
+  }
+}

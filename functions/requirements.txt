@@ -1,0 +1,36 @@
+# Firebase Functions Python Dependencies
+# For GGG-17: Gumloop Python SDK Integration
+
+# Firebase Admin SDK
+firebase-admin==6.2.0
+
+# Gumloop Python SDK
+gumloop==0.1.0
+
+# Anthropic Claude SDK (for in-app AI workflows)
+anthropic==0.39.0
+
+# Google Cloud Functions Framework for Python
+functions-framework==3.5.0
+
+# HTTP requests library
+requests==2.31.0
+
+# Additional utilities
+python-dotenv==1.0.0
+
+# Type hints and validation
+typing-extensions==4.8.0
+
+# JSON processing
+jsonschema==4.19.2
+
+# Async support (if needed for future enhancements)
+aiohttp==3.9.1
+
+# Error tracking (optional)
+# sentry-sdk==1.38.0
+
+# Testing dependencies (dev only)
+pytest==7.4.3
+pytest-mock==3.12.0

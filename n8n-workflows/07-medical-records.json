@@ -1,0 +1,141 @@
+{
+  "name": "Medical Records Summary Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "medical-records",
+        "responseMode": "responseNode",
+        "options": {"rawBody": true}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "medical-records-webhook"
+    },
+    {
+      "parameters": {
+        "functionCode": "const apiKey = $input.item.json.headers['x-api-key'];\nif (apiKey !== 'laww-webhook-secret-2025') throw new Error('Unauthorized');\nconst { caseId, workflowData, userId } = $input.item.json.body;\nif (!caseId || !userId) throw new Error('Missing required fields');\nreturn { caseId, userId, workflowData: workflowData || {}, timestamp: new Date().toISOString() };"
+      },
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://firestore.googleapis.com/v1/projects/laww-aecab/databases/(default)/documents/cases/={{$json.caseId}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi"
+      },
+      "name": "Fetch Case Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const f = $input.item.json.fields || {};\nreturn {\n  caseId: $input.item.json.name.split('/').pop(),\n  clientName: f.clientName?.stringValue || '',\n  injuryDate: f.injuryDate?.stringValue || '',\n  medicalRecords: f.medicalRecords?.arrayValue?.values?.map(v => v.stringValue) || [],\n  medicalBills: f.medicalBills?.arrayValue?.values?.map(v => ({\n    provider: v.mapValue?.fields?.provider?.stringValue || '',\n    date: v.mapValue?.fields?.date?.stringValue || '',\n    amount: v.mapValue?.fields?.amount?.doubleValue || 0\n  })) || [],\n  userId: $node['Validate Input'].json.userId,\n  workflowData: $node['Validate Input'].json.workflowData\n};"
+      },
+      "name": "Transform Case Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 4096},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Summarize medical records for personal injury case.\\n\\nCase: ${$json.caseId}\\nClient: ${$json.clientName}\\nInjury Date: ${$json.injuryDate}\\n\\nMedical Records:\\n${JSON.stringify($json.medicalRecords, null, 2)}\\n\\nMedical Bills:\\n${JSON.stringify($json.medicalBills, null, 2)}\\n\\nCreate comprehensive summary:\\n1. Chronological treatment timeline\\n2. Diagnoses and conditions\\n3. Procedures and treatments\\n4. Ongoing care requirements\\n5. Total medical costs\\n6. Causation analysis\\n\\nReturn JSON:\\n{\\n  \"timeline\": [{\"date\": \"...\", \"provider\": \"...\", \"treatment\": \"...\", \"cost\": 0}],\\n  \"diagnoses\": [],\\n  \"procedures\": [],\\n  \"ongoingCare\": [],\\n  \"totalCost\": 0,\\n  \"causationAnalysis\": \"...\"\\n}`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Primary Agent - Summarize Records",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const resp = $input.item.json;\nconst text = resp.content?.[0]?.text || '{}';\nlet summary;\ntry {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  summary = JSON.parse(match ? match[0] : text);\n} catch (e) {\n  summary = { timeline: [], diagnoses: [], procedures: [], ongoingCare: [], totalCost: 0, causationAnalysis: '' };\n}\nreturn { caseId: $node['Transform Case Data'].json.caseId, summary, caseData: $node['Transform Case Data'].json };"
+      },
+      "name": "Extract Summary",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 2048},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Verify medical records summary for accuracy.\\n\\nSummary:\\n${JSON.stringify($json.summary, null, 2)}\\n\\nOriginal Medical Bills:\\n${JSON.stringify($json.caseData.medicalBills, null, 2)}\\n\\nVerify:\\n1. Dates are accurate and chronological\\n2. Cost totals match bills\\n3. Treatment timeline is logical\\n4. No missing critical information\\n5. Causation analysis is supported\\n\\nJSON response:\\n{\\n  \"status\": \"APPROVED\" or \"REVISION_NEEDED\",\\n  \"dateAccuracy\": true/false,\\n  \"costAccuracy\": true/false,\\n  \"issues\": [],\\n  \"suggestions\": [],\\n  \"confidence\": 0-100\\n}`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Fact Checker - Verify Dates/Costs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const resp = $input.item.json;\nconst text = resp.content?.[0]?.text || '{}';\nlet factChecker;\ntry {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  factChecker = JSON.parse(match ? match[0] : text);\n} catch (e) {\n  factChecker = { status: 'ERROR', dateAccuracy: false, costAccuracy: false, issues: [], suggestions: [], confidence: 0 };\n}\nreturn { status: 'success', result: { summary: $node['Extract Summary'].json.summary, caseId: $node['Extract Summary'].json.caseId }, factChecker };"
+      },
+      "name": "Format Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}"
+      },
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1850, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {"main": [[{"node": "Validate Input", "type": "main", "index": 0}]]},
+    "Validate Input": {"main": [[{"node": "Fetch Case Data", "type": "main", "index": 0}]]},
+    "Fetch Case Data": {"main": [[{"node": "Transform Case Data", "type": "main", "index": 0}]]},
+    "Transform Case Data": {"main": [[{"node": "Primary Agent - Summarize Records", "type": "main", "index": 0}]]},
+    "Primary Agent - Summarize Records": {"main": [[{"node": "Extract Summary", "type": "main", "index": 0}]]},
+    "Extract Summary": {"main": [[{"node": "Fact Checker - Verify Dates/Costs", "type": "main", "index": 0}]]},
+    "Fact Checker - Verify Dates/Costs": {"main": [[{"node": "Format Response", "type": "main", "index": 0}]]},
+    "Format Response": {"main": [[{"node": "Webhook Response", "type": "main", "index": 0}]]}
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir)",
+      "Bash(test:*)",
+      "Bash(cat:*)",
+      "Bash(claude --version)",
+      "Bash(claude mcp --help:*)",
+      "Bash(claude mcp add:*)",
+      "Bash(claude mcp:*)",
+      "Bash(npm install)",
+      "Bash(timeout 15 npm run dev:*)",
+      "Bash(npm run build:*)",
+      "Bash(timeout 10 npm run dev:*)",
+      "Bash(echo:*)",
+      "Bash(npm run dev:*)",
+      "Bash(dir:*)",
+      "Bash(python:*)",
+      "Bash(if exist \"n8n-workflows\\prompts.json\" del \"n8n-workflows\\prompts.json\")",
+      "Bash(if exist \"n8n-workflows\\workflows-metadata.json\" del \"n8n-workflows\\workflows-metadata.json\")",
+      "Bash(firebase deploy:*)",
+      "Bash(firebase use:*)",
+      "Bash(npm install:*)",
+      "Bash(npx playwright install chromium)",
+      "Bash(node automation/create-gumloop-workflows.js:*)",
+      "Bash(del srcpagesWorkPage.tsx)",
+      "Bash(if exist \"src\\pages\\WorkPage.tsx\" del \"src\\pages\\WorkPage.tsx\")",
+      "Bash(grep:*)",
+      "Bash(mkdir:*)",
+      "Bash(git add:*)",
+      "Bash(git commit -m \"$(cat <<''EOF''\nfeat: Major architecture refactor with HIPAA Zone enhancements\n\n## Architecture Changes\n- Added TypeScript type definitions (Case, Document, Workflow, Gumloop, HIPAA)\n- Implemented Zustand state management (auth, case, tab, editor stores)\n- Created services layer (Firebase, Anthropic, Gumloop, Storage)\n- Built component hierarchy (layout, shared, workzone)\n\n## New Features\n- Workzone page with 6 widgets (Tasks, Calendar, QuickActions, RecentCases, Inbox, Deadlines)\n- Enhanced HIPAA Zone with PDF/DOCX upload support (client-side extraction)\n- Save redacted documents directly to cases\n- Comprehensive HIPAA compliance modal explaining security measures\n\n## HIPAA Zone Improvements\n- Client-side PDF parsing with PDF.js\n- Client-side DOCX parsing with Mammoth.js\n- Distinct red/pink color scheme for secure zone\n- Auto-detect PHI patterns (SSN, phone, email, MRN, DOB, addresses)\n- Save redacted documents to Firebase Storage linked to cases\n\n## Technical Details\n- All document processing happens client-side (HIPAA compliant)\n- Only redacted documents are uploaded to Firebase\n- Added pdfjs-dist and mammoth npm packages\n- Accessibility improvements (ARIA labels, semantic HTML)\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\")"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

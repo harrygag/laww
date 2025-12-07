@@ -1,0 +1,174 @@
+{
+  "workflowName": "Letter Drafting - Primary",
+  "projectId": "fdb6f9e9e1d541deb80dc7192fc4e0dc",
+  "category": "Communication",
+  "type": "primary",
+  "description": "Generate professional legal correspondence",
+  "estimatedTime": "15-20 minutes to create",
+
+  "inputs": {
+    "caseId": {
+      "type": "string",
+      "required": true,
+      "description": "Case identifier"
+    },
+    "recipient": {
+      "type": "string",
+      "required": true,
+      "description": "Letter recipient name"
+    },
+    "purpose": {
+      "type": "string",
+      "required": true,
+      "description": "Purpose/type of letter"
+    },
+    "keyPoints": {
+      "type": "array",
+      "required": true,
+      "description": "Main points to include in letter"
+    },
+    "tone": {
+      "type": "string",
+      "required": true,
+      "enum": ["Professional", "Formal", "Persuasive"],
+      "description": "Tone of the letter"
+    }
+  },
+
+  "nodes": [
+    {
+      "nodeNumber": 1,
+      "nodeType": "Webhook Trigger",
+      "nodeName": "Trigger",
+      "configuration": {
+        "waitForResponse": true,
+        "inputSchema": "{{inputs}}"
+      },
+      "instructions": [
+        "1. Drag 'Webhook Trigger' node onto canvas",
+        "2. Set 'Wait for Response' to TRUE",
+        "3. Add input fields as defined in inputs section above",
+        "4. Save node configuration"
+      ]
+    },
+    {
+      "nodeNumber": 2,
+      "nodeType": "LLM",
+      "nodeName": "Draft Letter",
+      "configuration": {
+        "model": "gpt-4",
+        "temperature": 0.7,
+        "systemPrompt": "You are an experienced legal letter drafter. Create professional legal correspondence that is:\n- Properly formatted with legal letterhead structure\n- Appropriately toned for the context\n- Precise and unambiguous\n- Compliant with professional conduct rules\n\nUse the provided case details and key points to draft a complete letter.",
+        "userPrompt": "Draft a legal letter for:\nCase ID: {{caseId}}\nRecipient: {{recipient}}\nPurpose: {{purpose}}\nKey Points:\n{{#each keyPoints}}\n- {{this}}\n{{/each}}\nTone: {{tone}}",
+        "outputVariable": "letter_draft"
+      },
+      "instructions": [
+        "1. Drag 'LLM' node onto canvas",
+        "2. Connect from Webhook Trigger",
+        "3. Select Model: GPT-4 or Claude Sonnet 3.5",
+        "4. Set Temperature: 0.7",
+        "5. Copy System Prompt from configuration.systemPrompt",
+        "6. Copy User Prompt from configuration.userPrompt",
+        "7. Set output variable name: letter_draft",
+        "8. Save node"
+      ]
+    },
+    {
+      "nodeNumber": 3,
+      "nodeType": "Code",
+      "nodeName": "Format Letter",
+      "configuration": {
+        "language": "python",
+        "inputVariables": ["letter_draft"],
+        "code": "from datetime import datetime\n\ndef run(letter_draft):\n    law_firm_name = \"Your Law Firm Name\"\n    \n    # Add professional header\n    header = f\"{law_firm_name}\\n\"\n    header += f\"123 Legal Street\\n\"\n    header += f\"City, State ZIP\\n\\n\"\n    header += f\"{datetime.now().strftime('%B %d, %Y')}\\n\\n\"\n    \n    # Add footer with signature block\n    footer = \"\\n\\nSincerely,\\n\\n\\n\"\n    footer += \"[Attorney Name]\\n\"\n    footer += \"[Title]\\n\"\n    footer += \"[Bar Number]\"\n    \n    # Combine all parts\n    formatted_letter = header + letter_draft + footer\n    \n    return {\n        \"formatted_letter\": formatted_letter,\n        \"status\": \"formatted\"\n    }",
+        "outputVariables": ["formatted_letter", "status"]
+      },
+      "instructions": [
+        "1. Drag 'Code' node onto canvas",
+        "2. Connect from LLM node",
+        "3. Select Language: Python",
+        "4. Add input variable: letter_draft",
+        "5. Copy code from configuration.code",
+        "6. Verify output variables: formatted_letter, status",
+        "7. Save node"
+      ]
+    },
+    {
+      "nodeNumber": 4,
+      "nodeType": "Return",
+      "nodeName": "Return Response",
+      "configuration": {
+        "outputs": {
+          "formatted_letter": "{{formatted_letter}}",
+          "status": "{{status}}"
+        }
+      },
+      "instructions": [
+        "1. Drag 'Return' node onto canvas",
+        "2. Connect from Code node",
+        "3. Add output: formatted_letter",
+        "4. Add output: status",
+        "5. Save node",
+        "6. SAVE ENTIRE WORKFLOW",
+        "7. Copy Flow ID from URL",
+        "8. Save Flow ID to workflow_mapping.py"
+      ]
+    }
+  ],
+
+  "testData": {
+    "caseId": "TEST-001",
+    "recipient": "Opposing Counsel",
+    "purpose": "Discovery Response",
+    "keyPoints": [
+      "Responding to interrogatories",
+      "Requesting extension",
+      "Professional courtesy"
+    ],
+    "tone": "Professional"
+  },
+
+  "expectedOutput": {
+    "formatted_letter": "String containing formatted legal letter",
+    "status": "formatted"
+  },
+
+  "flowDiagram": [
+    "┌─────────────────┐",
+    "│  Webhook        │",
+    "│  Trigger        │",
+    "└────────┬────────┘",
+    "         │",
+    "         ▼",
+    "┌─────────────────┐",
+    "│  LLM Node       │",
+    "│  Draft Letter   │",
+    "└────────┬────────┘",
+    "         │",
+    "         ▼",
+    "┌─────────────────┐",
+    "│  Code Node      │",
+    "│  Format Letter  │",
+    "└────────┬────────┘",
+    "         │",
+    "         ▼",
+    "┌─────────────────┐",
+    "│  Return         │",
+    "│  Response       │",
+    "└─────────────────┘"
+  ],
+
+  "postCreation": {
+    "steps": [
+      "1. After saving workflow, look at URL bar",
+      "2. URL format: https://www.gumloop.com/pipeline?flow_id=abc123...",
+      "3. Copy the flow_id value",
+      "4. Open c:\\Users\\mickk\\laww-1\\functions\\workflow_mapping.py",
+      "5. Find 'letter_drafting' section",
+      "6. Paste flow_id into 'primary_flow_id' field",
+      "7. Save workflow_mapping.py",
+      "8. Test workflow using Test button in Gumloop",
+      "9. Verify output contains formatted letter"
+    ]
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "prompts": [
+    {
+      "id": "letter-drafting-primary",
+      "workflowId": "letter-drafting",
+      "type": "primary",
+      "name": "Letter Drafting - Primary Agent",
+      "description": "Draft professional legal letters based on case information",
+      "content": "You are a legal assistant drafting a letter for a Texas personal injury law firm.\n\nCase Information:\n- Case ID: {{caseId}}\n- Client Name: {{clientName}}\n- Case Type: {{caseType}}\n- Case Description: {{caseDescription}}\n\nWorkflow Data:\n{{workflowData}}\n\nTask: Draft a professional letter based on the case information and workflow data provided. Include proper legal citations where applicable. Format the letter professionally with proper salutations and signatures.\n\nReturn ONLY the letter content in plain text format."
+    },
+    {
+      "id": "letter-drafting-checker",
+      "workflowId": "letter-drafting",
+      "type": "factChecker",
+      "name": "Letter Drafting - Fact Checker",
+      "description": "Verify citations and legal accuracy in drafted letters",
+      "content": "You are a legal fact-checker verifying citations and legal accuracy.\n\nLetter to Verify:\n{{letterContent}}\n\nCase Information:\n{{caseData}}\n\nTask: Review this letter and verify:\n1. All legal citations are properly formatted\n2. Case law references are accurate\n3. Facts align with case data\n4. No misrepresentations or errors\n\nRespond in JSON format:\n{\n  \"status\": \"APPROVED\" or \"REVISION_NEEDED\",\n  \"issues\": [list of issues found, if any],\n  \"suggestions\": [list of suggested corrections],\n  \"confidence\": 0-100\n}"
+    },
+    {
+      "id": "calendar-scheduling-primary",
+      "workflowId": "calendar-scheduling",
+      "type": "primary",
+      "name": "Calendar Scheduling - Primary Agent",
+      "description": "Create calendar events and scheduling for legal proceedings",
+      "content": "You are a legal scheduling assistant for a Texas personal injury law firm.\n\nCase Information:\n- Case ID: {{caseId}}\n- Client Name: {{clientName}}\n- Case Type: {{caseType}}\n- Upcoming Deadlines: {{deadlines}}\n\nScheduling Request:\n{{workflowData}}\n\nTask: Create calendar events with proper details and reminders."
+    },
+    {
+      "id": "calendar-scheduling-checker",
+      "workflowId": "calendar-scheduling",
+      "type": "factChecker",
+      "name": "Calendar Scheduling - Fact Checker",
+      "description": "Verify scheduling accuracy and deadline compliance",
+      "content": "Verify scheduling and deadline compliance for the event."
+    },
+    {
+      "id": "email-composer-primary",
+      "workflowId": "email-composer",
+      "type": "primary",
+      "name": "Email Composer - Primary Agent",
+      "description": "Compose professional legal emails",
+      "content": "Compose professional legal email based on case information."
+    },
+    {
+      "id": "email-composer-checker",
+      "workflowId": "email-composer",
+      "type": "factChecker",
+      "name": "Email Composer - Fact Checker",
+      "description": "Verify email accuracy and professional tone",
+      "content": "Verify email accuracy and professional tone."
+    },
+    {
+      "id": "depo-prep-primary",
+      "workflowId": "depo-prep",
+      "type": "primary",
+      "name": "Deposition Prep - Primary Agent",
+      "description": "Create deposition preparation scripts",
+      "content": "Create deposition preparation script for Texas personal injury case."
+    },
+    {
+      "id": "depo-prep-checker",
+      "workflowId": "depo-prep",
+      "type": "factChecker",
+      "name": "Deposition Prep - Fact Checker",
+      "description": "Verify deposition script legal accuracy",
+      "content": "Verify deposition script for legal accuracy."
+    },
+    {
+      "id": "discovery-drafting-primary",
+      "workflowId": "discovery-drafting",
+      "type": "primary",
+      "name": "Discovery Drafting - Primary Agent",
+      "description": "Draft discovery requests and interrogatories",
+      "content": "Draft discovery requests for Texas personal injury case."
+    },
+    {
+      "id": "discovery-drafting-checker",
+      "workflowId": "discovery-drafting",
+      "type": "factChecker",
+      "name": "Discovery Drafting - Fact Checker",
+      "description": "Verify discovery requests compliance",
+      "content": "Verify discovery requests for Texas rule compliance."
+    },
+    {
+      "id": "claim-analysis-primary",
+      "workflowId": "claim-analysis",
+      "type": "primary",
+      "name": "Claim Analysis - Primary Agent",
+      "description": "Analyze personal injury claims",
+      "content": "Analyze personal injury claim for Texas law firm."
+    },
+    {
+      "id": "claim-analysis-checker",
+      "workflowId": "claim-analysis",
+      "type": "factChecker",
+      "name": "Claim Analysis - Fact Checker",
+      "description": "Verify claim analysis accuracy",
+      "content": "Verify claim analysis for accuracy and completeness."
+    },
+    {
+      "id": "medical-records-primary",
+      "workflowId": "medical-records",
+      "type": "primary",
+      "name": "Medical Records - Primary Agent",
+      "description": "Analyze and summarize medical records",
+      "content": "Analyze medical records for personal injury case."
+    },
+    {
+      "id": "medical-records-checker",
+      "workflowId": "medical-records",
+      "type": "factChecker",
+      "name": "Medical Records - Fact Checker",
+      "description": "Verify medical record analysis accuracy",
+      "content": "Verify medical records analysis for accuracy."
+    },
+    {
+      "id": "mediation-position-primary",
+      "workflowId": "mediation-position",
+      "type": "primary",
+      "name": "Mediation Position - Primary Agent",
+      "description": "Draft mediation position statements",
+      "content": "Draft mediation position statement for Texas personal injury case."
+    },
+    {
+      "id": "mediation-position-checker",
+      "workflowId": "mediation-position",
+      "type": "factChecker",
+      "name": "Mediation Position - Fact Checker",
+      "description": "Verify mediation position accuracy",
+      "content": "Verify mediation position statement for accuracy."
+    },
+    {
+      "id": "case-intake-primary",
+      "workflowId": "case-intake",
+      "type": "primary",
+      "name": "Case Intake - Primary Agent",
+      "description": "Create comprehensive case intake files",
+      "content": "Create comprehensive case intake file for new personal injury case."
+    },
+    {
+      "id": "case-intake-checker",
+      "workflowId": "case-intake",
+      "type": "factChecker",
+      "name": "Case Intake - Fact Checker",
+      "description": "Verify statute of limitations and intake accuracy",
+      "content": "Verify case intake file for statute of limitations accuracy."
+    }
+  ]
+}

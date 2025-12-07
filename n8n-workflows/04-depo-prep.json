@@ -1,0 +1,141 @@
+{
+  "name": "Deposition Prep Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "depo-prep",
+        "responseMode": "responseNode",
+        "options": {"rawBody": true}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "depo-prep-webhook"
+    },
+    {
+      "parameters": {
+        "functionCode": "const apiKey = $input.item.json.headers['x-api-key'];\nif (apiKey !== 'laww-webhook-secret-2025') throw new Error('Unauthorized');\nconst { caseId, workflowData, userId } = $input.item.json.body;\nif (!caseId || !userId) throw new Error('Missing required fields');\nreturn { caseId, userId, workflowData: workflowData || {}, timestamp: new Date().toISOString() };"
+      },
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://firestore.googleapis.com/v1/projects/laww-aecab/databases/(default)/documents/cases/={{$json.caseId}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi"
+      },
+      "name": "Fetch Case Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const f = $input.item.json.fields || {};\nreturn {\n  caseId: $input.item.json.name.split('/').pop(),\n  clientName: f.clientName?.stringValue || '',\n  caseType: f.caseType?.stringValue || '',\n  depositionTarget: f.depositionTarget?.stringValue || '',\n  keyFacts: f.keyFacts?.arrayValue?.values?.map(v => v.stringValue) || [],\n  discoveryDocs: f.discoveryDocs?.arrayValue?.values?.map(v => v.stringValue) || [],\n  userId: $node['Validate Input'].json.userId,\n  workflowData: $node['Validate Input'].json.workflowData\n};"
+      },
+      "name": "Transform Case Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 4096},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Create deposition preparation script for Texas personal injury case.\\n\\nCase: ${$json.caseId}\\nClient: ${$json.clientName}\\nDeposition Target: ${$json.depositionTarget}\\nKey Facts: ${JSON.stringify($json.keyFacts)}\\n\\nRequest:\\n${JSON.stringify($json.workflowData, null, 2)}\\n\\nGenerate:\\n1. Opening questions\\n2. Topic-by-topic question sequences\\n3. Document-based questions\\n4. Closing questions\\n5. Anticipated objections\\n\\nFormat as structured JSON:\\n{\\n  \"opening\": [\"question1\", \"question2\"],\\n  \"topicSequences\": [{\"topic\": \"...\", \"questions\": []}],\\n  \"documentQuestions\": [{\"document\": \"...\", \"questions\": []}],\\n  \"closing\": [],\\n  \"anticipatedObjections\": []\\n}`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Primary Agent - Create Script",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const resp = $input.item.json;\nconst text = resp.content?.[0]?.text || '{}';\nlet script;\ntry {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  script = JSON.parse(match ? match[0] : text);\n} catch (e) {\n  script = { opening: [], topicSequences: [], documentQuestions: [], closing: [], anticipatedObjections: [] };\n}\nreturn { caseId: $node['Transform Case Data'].json.caseId, script, caseData: $node['Transform Case Data'].json };"
+      },
+      "name": "Extract Script",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 2048},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Verify deposition script for legal accuracy and citation validity.\\n\\nScript:\\n${JSON.stringify($json.script, null, 2)}\\n\\nCase Data:\\n${JSON.stringify($json.caseData, null, 2)}\\n\\nVerify:\\n1. Questions are legally appropriate\\n2. Document citations are accurate\\n3. Compliance with Texas deposition rules\\n4. No leading or improper questions\\n5. Logical question flow\\n\\nJSON response:\\n{\\n  \"status\": \"APPROVED\" or \"REVISION_NEEDED\",\\n  \"issues\": [],\\n  \"suggestions\": [],\\n  \"confidence\": 0-100\\n}`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Fact Checker - Verify Citations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const resp = $input.item.json;\nconst text = resp.content?.[0]?.text || '{}';\nlet factChecker;\ntry {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  factChecker = JSON.parse(match ? match[0] : text);\n} catch (e) {\n  factChecker = { status: 'ERROR', issues: [], suggestions: [], confidence: 0 };\n}\nreturn { status: 'success', result: { script: $node['Extract Script'].json.script, caseId: $node['Extract Script'].json.caseId }, factChecker };"
+      },
+      "name": "Format Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}"
+      },
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1850, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {"main": [[{"node": "Validate Input", "type": "main", "index": 0}]]},
+    "Validate Input": {"main": [[{"node": "Fetch Case Data", "type": "main", "index": 0}]]},
+    "Fetch Case Data": {"main": [[{"node": "Transform Case Data", "type": "main", "index": 0}]]},
+    "Transform Case Data": {"main": [[{"node": "Primary Agent - Create Script", "type": "main", "index": 0}]]},
+    "Primary Agent - Create Script": {"main": [[{"node": "Extract Script", "type": "main", "index": 0}]]},
+    "Extract Script": {"main": [[{"node": "Fact Checker - Verify Citations", "type": "main", "index": 0}]]},
+    "Fact Checker - Verify Citations": {"main": [[{"node": "Format Response", "type": "main", "index": 0}]]},
+    "Format Response": {"main": [[{"node": "Webhook Response", "type": "main", "index": 0}]]}
+  }
+}

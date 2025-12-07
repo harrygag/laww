@@ -1,0 +1,141 @@
+{
+  "name": "Mediation Position Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mediation-position",
+        "responseMode": "responseNode",
+        "options": {"rawBody": true}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "mediation-position-webhook"
+    },
+    {
+      "parameters": {
+        "functionCode": "const apiKey = $input.item.json.headers['x-api-key'];\nif (apiKey !== 'laww-webhook-secret-2025') throw new Error('Unauthorized');\nconst { caseId, workflowData, userId } = $input.item.json.body;\nif (!caseId || !userId) throw new Error('Missing required fields');\nreturn { caseId, userId, workflowData: workflowData || {}, timestamp: new Date().toISOString() };"
+      },
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://firestore.googleapis.com/v1/projects/laww-aecab/databases/(default)/documents/cases/={{$json.caseId}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi"
+      },
+      "name": "Fetch Case Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const f = $input.item.json.fields || {};\nreturn {\n  caseId: $input.item.json.name.split('/').pop(),\n  clientName: f.clientName?.stringValue || '',\n  caseType: f.caseType?.stringValue || '',\n  liability: f.liability?.stringValue || '',\n  damages: f.damages?.mapValue?.fields || {},\n  economicDamages: f.damages?.mapValue?.fields?.economic?.doubleValue || 0,\n  nonEconomicDamages: f.damages?.mapValue?.fields?.nonEconomic?.doubleValue || 0,\n  mediationDate: f.mediationDate?.stringValue || '',\n  userId: $node['Validate Input'].json.userId,\n  workflowData: $node['Validate Input'].json.workflowData\n};"
+      },
+      "name": "Transform Case Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 4096},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Draft mediation position statement for personal injury case.\\n\\nCase: ${$json.caseId}\\nClient: ${$json.clientName}\\nType: ${$json.caseType}\\nLiability: ${$json.liability}\\nEconomic Damages: $${$json.economicDamages}\\nNon-Economic Damages: $${$json.nonEconomicDamages}\\nMediation Date: ${$json.mediationDate}\\n\\nAdditional Info:\\n${JSON.stringify($json.workflowData, null, 2)}\\n\\nCreate comprehensive mediation position statement:\\n1. Executive summary\\n2. Factual background\\n3. Liability analysis\\n4. Damages breakdown\\n5. Settlement position\\n6. Supporting documentation references\\n\\nReturn as formatted text with professional legal writing style.`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Primary Agent - Draft Position",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const resp = $input.item.json;\nconst positionText = resp.content?.[0]?.text || '';\nreturn { caseId: $node['Transform Case Data'].json.caseId, position: positionText, caseData: $node['Transform Case Data'].json };"
+      },
+      "name": "Extract Position",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 2048},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Verify mediation position statement for damages accuracy.\\n\\nPosition Statement:\\n${$json.position}\\n\\nCase Damages Data:\\nEconomic: $${$json.caseData.economicDamages}\\nNon-Economic: $${$json.caseData.nonEconomicDamages}\\n\\nVerify:\\n1. Damages figures are accurate\\n2. Calculations are correct\\n3. All damage categories are addressed\\n4. Settlement position is reasonable\\n5. Legal arguments are sound\\n\\nJSON response:\\n{\\n  \"status\": \"APPROVED\" or \"REVISION_NEEDED\",\\n  \"damagesAccurate\": true/false,\\n  \"calculationErrors\": [],\\n  \"issues\": [],\\n  \"suggestions\": [],\\n  \"confidence\": 0-100\\n}`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Fact Checker - Verify Damages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const resp = $input.item.json;\nconst text = resp.content?.[0]?.text || '{}';\nlet factChecker;\ntry {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  factChecker = JSON.parse(match ? match[0] : text);\n} catch (e) {\n  factChecker = { status: 'ERROR', damagesAccurate: false, calculationErrors: [], issues: [], suggestions: [], confidence: 0 };\n}\nreturn { status: 'success', result: { position: $node['Extract Position'].json.position, caseId: $node['Extract Position'].json.caseId }, factChecker };"
+      },
+      "name": "Format Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}"
+      },
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1850, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {"main": [[{"node": "Validate Input", "type": "main", "index": 0}]]},
+    "Validate Input": {"main": [[{"node": "Fetch Case Data", "type": "main", "index": 0}]]},
+    "Fetch Case Data": {"main": [[{"node": "Transform Case Data", "type": "main", "index": 0}]]},
+    "Transform Case Data": {"main": [[{"node": "Primary Agent - Draft Position", "type": "main", "index": 0}]]},
+    "Primary Agent - Draft Position": {"main": [[{"node": "Extract Position", "type": "main", "index": 0}]]},
+    "Extract Position": {"main": [[{"node": "Fact Checker - Verify Damages", "type": "main", "index": 0}]]},
+    "Fact Checker - Verify Damages": {"main": [[{"node": "Format Response", "type": "main", "index": 0}]]},
+    "Format Response": {"main": [[{"node": "Webhook Response", "type": "main", "index": 0}]]}
+  }
+}

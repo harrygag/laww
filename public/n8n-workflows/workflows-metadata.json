@@ -1,0 +1,469 @@
+{
+  "workflows": [
+    {
+      "id": "letter-drafting",
+      "name": "Letter Drafting",
+      "group": "Outlook & Scheduling",
+      "description": "Draft professional legal letters with proper citations and formatting for Texas personal injury cases",
+      "icon": "📄",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["letter-drafting-primary", "letter-drafting-checker"],
+      "webhookPath": "/webhook/letter-drafting",
+      "gumloopWorkflowId": "letter-drafting-gumloop",
+      "inputs": [
+        {
+          "name": "caseId",
+          "type": "string",
+          "required": true,
+          "description": "Unique case identifier"
+        },
+        {
+          "name": "clientName",
+          "type": "string",
+          "required": true,
+          "description": "Name of the client"
+        },
+        {
+          "name": "caseType",
+          "type": "string",
+          "required": true,
+          "description": "Type of case (e.g., auto accident, slip and fall)"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional data for letter customization"
+        }
+      ],
+      "outputs": {
+        "letterContent": "The drafted letter text",
+        "factChecker": "Verification results from fact checker"
+      },
+      "samplePayload": {
+        "caseId": "CASE-2025-001",
+        "clientName": "John Doe",
+        "caseType": "Auto Accident",
+        "userId": "user123",
+        "workflowData": {
+          "letterType": "demand",
+          "recipient": "Insurance Adjuster",
+          "purpose": "Settlement demand"
+        }
+      }
+    },
+    {
+      "id": "calendar-scheduling",
+      "name": "Calendar Scheduling",
+      "group": "Outlook & Scheduling",
+      "description": "Create and manage calendar events for legal proceedings with automatic deadline tracking",
+      "icon": "📅",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["calendar-scheduling-primary", "calendar-scheduling-checker"],
+      "webhookPath": "/webhook/calendar-scheduling",
+      "gumloopWorkflowId": "calendar-scheduling-gumloop",
+      "inputs": [
+        {
+          "name": "caseId",
+          "type": "string",
+          "required": true,
+          "description": "Unique case identifier"
+        },
+        {
+          "name": "eventType",
+          "type": "string",
+          "required": true,
+          "description": "Type of event (hearing, deposition, mediation, etc.)"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional scheduling details"
+        }
+      ],
+      "outputs": {
+        "calendarEvent": "Structured calendar event data",
+        "factChecker": "Deadline verification results"
+      },
+      "samplePayload": {
+        "caseId": "CASE-2025-001",
+        "eventType": "Mediation",
+        "userId": "user123",
+        "workflowData": {
+          "proposedDate": "2025-12-15",
+          "duration": "3 hours",
+          "attendees": ["client", "mediator", "opposing-counsel"]
+        }
+      }
+    },
+    {
+      "id": "email-composer",
+      "name": "Email Composer",
+      "group": "Outlook & Scheduling",
+      "description": "Compose professional legal emails with proper tone and formatting",
+      "icon": "📧",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["email-composer-primary", "email-composer-checker"],
+      "webhookPath": "/webhook/email-composer",
+      "gumloopWorkflowId": "email-composer-gumloop",
+      "inputs": [
+        {
+          "name": "caseId",
+          "type": "string",
+          "required": true,
+          "description": "Unique case identifier"
+        },
+        {
+          "name": "recipients",
+          "type": "array",
+          "required": true,
+          "description": "Email recipients"
+        },
+        {
+          "name": "purpose",
+          "type": "string",
+          "required": true,
+          "description": "Purpose of the email"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional email content"
+        }
+      ],
+      "outputs": {
+        "email": "Composed email with subject and body",
+        "factChecker": "Email verification results"
+      },
+      "samplePayload": {
+        "caseId": "CASE-2025-001",
+        "recipients": ["opposing.counsel@example.com"],
+        "purpose": "Discovery Extension Request",
+        "userId": "user123",
+        "workflowData": {
+          "requestedExtension": "14 days",
+          "reason": "Additional time needed for medical record review"
+        }
+      }
+    },
+    {
+      "id": "depo-prep",
+      "name": "Deposition Prep",
+      "group": "Deposition",
+      "description": "Create comprehensive deposition preparation scripts with questions and strategies",
+      "icon": "📋",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["depo-prep-primary", "depo-prep-checker"],
+      "webhookPath": "/webhook/depo-prep",
+      "gumloopWorkflowId": "depo-prep-gumloop",
+      "inputs": [
+        {
+          "name": "caseId",
+          "type": "string",
+          "required": true,
+          "description": "Unique case identifier"
+        },
+        {
+          "name": "depositionTarget",
+          "type": "string",
+          "required": true,
+          "description": "Person being deposed"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional deposition details"
+        }
+      ],
+      "outputs": {
+        "script": "Structured deposition question script",
+        "factChecker": "Script verification results"
+      },
+      "samplePayload": {
+        "caseId": "CASE-2025-001",
+        "depositionTarget": "Defendant Driver",
+        "userId": "user123",
+        "workflowData": {
+          "topics": ["accident scene", "prior incidents", "insurance"],
+          "keyDocuments": ["police report", "witness statements"]
+        }
+      }
+    },
+    {
+      "id": "discovery-drafting",
+      "name": "Discovery Drafting",
+      "group": "Deposition",
+      "description": "Draft discovery requests including interrogatories and document requests",
+      "icon": "📑",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["discovery-drafting-primary", "discovery-drafting-checker"],
+      "webhookPath": "/webhook/discovery-drafting",
+      "gumloopWorkflowId": "discovery-drafting-gumloop",
+      "inputs": [
+        {
+          "name": "caseId",
+          "type": "string",
+          "required": true,
+          "description": "Unique case identifier"
+        },
+        {
+          "name": "discoveryType",
+          "type": "string",
+          "required": true,
+          "description": "Type of discovery (interrogatories, RFP, RFA)"
+        },
+        {
+          "name": "opposingParty",
+          "type": "string",
+          "required": true,
+          "description": "Opposing party name"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional discovery details"
+        }
+      ],
+      "outputs": {
+        "discovery": "Structured discovery requests",
+        "factChecker": "Compliance verification results"
+      },
+      "samplePayload": {
+        "caseId": "CASE-2025-001",
+        "discoveryType": "Interrogatories",
+        "opposingParty": "ABC Insurance Co.",
+        "userId": "user123",
+        "workflowData": {
+          "focusAreas": ["liability", "damages", "witnesses"],
+          "documentCategories": ["medical records", "employment records"]
+        }
+      }
+    },
+    {
+      "id": "claim-analysis",
+      "name": "Claim Analysis",
+      "group": "Client Intake",
+      "description": "Analyze personal injury claims with liability assessment and damages calculation",
+      "icon": "💼",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["claim-analysis-primary", "claim-analysis-checker"],
+      "webhookPath": "/webhook/claim-analysis",
+      "gumloopWorkflowId": "claim-analysis-gumloop",
+      "inputs": [
+        {
+          "name": "caseId",
+          "type": "string",
+          "required": true,
+          "description": "Unique case identifier"
+        },
+        {
+          "name": "incidentType",
+          "type": "string",
+          "required": true,
+          "description": "Type of incident"
+        },
+        {
+          "name": "injuries",
+          "type": "array",
+          "required": true,
+          "description": "List of injuries"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional claim details"
+        }
+      ],
+      "outputs": {
+        "analysis": "Comprehensive claim analysis",
+        "factChecker": "Analysis verification results"
+      },
+      "samplePayload": {
+        "caseId": "CASE-2025-001",
+        "incidentType": "Rear-end collision",
+        "injuries": ["whiplash", "back strain"],
+        "userId": "user123",
+        "workflowData": {
+          "medicalCosts": 15000,
+          "lostWages": 5000,
+          "liabilityFactors": ["defendant ran red light", "clear liability"]
+        }
+      }
+    },
+    {
+      "id": "medical-records",
+      "name": "Medical Records Review",
+      "group": "Client Intake",
+      "description": "Analyze and summarize medical records with treatment timelines and cost analysis",
+      "icon": "🏥",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["medical-records-primary", "medical-records-checker"],
+      "webhookPath": "/webhook/medical-records",
+      "gumloopWorkflowId": "medical-records-gumloop",
+      "inputs": [
+        {
+          "name": "caseId",
+          "type": "string",
+          "required": true,
+          "description": "Unique case identifier"
+        },
+        {
+          "name": "injuryType",
+          "type": "string",
+          "required": true,
+          "description": "Type of injury"
+        },
+        {
+          "name": "medicalRecords",
+          "type": "array",
+          "required": true,
+          "description": "Medical record documents"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional medical details"
+        }
+      ],
+      "outputs": {
+        "medicalSummary": "Chronological treatment summary",
+        "factChecker": "Medical analysis verification"
+      },
+      "samplePayload": {
+        "caseId": "CASE-2025-001",
+        "injuryType": "Spinal injury",
+        "medicalRecords": ["ER visit", "MRI results", "PT records"],
+        "userId": "user123",
+        "workflowData": {
+          "treatmentDuration": "6 months",
+          "ongoingCare": true
+        }
+      }
+    },
+    {
+      "id": "mediation-position",
+      "name": "Mediation Position",
+      "group": "Client Intake",
+      "description": "Draft mediation position statements with settlement justification",
+      "icon": "⚖️",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["mediation-position-primary", "mediation-position-checker"],
+      "webhookPath": "/webhook/mediation-position",
+      "gumloopWorkflowId": "mediation-position-gumloop",
+      "inputs": [
+        {
+          "name": "caseId",
+          "type": "string",
+          "required": true,
+          "description": "Unique case identifier"
+        },
+        {
+          "name": "mediationDate",
+          "type": "string",
+          "required": true,
+          "description": "Date of mediation"
+        },
+        {
+          "name": "demand",
+          "type": "number",
+          "required": true,
+          "description": "Settlement demand amount"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional mediation details"
+        }
+      ],
+      "outputs": {
+        "positionStatement": "Complete mediation position",
+        "factChecker": "Position verification results"
+      },
+      "samplePayload": {
+        "caseId": "CASE-2025-001",
+        "mediationDate": "2025-12-20",
+        "demand": 150000,
+        "userId": "user123",
+        "workflowData": {
+          "keyFacts": ["clear liability", "significant injuries"],
+          "authorities": ["Texas Civil Practice Code"]
+        }
+      }
+    },
+    {
+      "id": "case-intake",
+      "name": "Case Intake",
+      "group": "Client Intake",
+      "description": "Create comprehensive case intake files with statute of limitations tracking",
+      "icon": "📁",
+      "version": "1.0",
+      "updated": "2025-11-29",
+      "prompts": ["case-intake-primary", "case-intake-checker"],
+      "webhookPath": "/webhook/case-intake",
+      "gumloopWorkflowId": "case-intake-gumloop",
+      "inputs": [
+        {
+          "name": "clientName",
+          "type": "string",
+          "required": true,
+          "description": "Name of the client"
+        },
+        {
+          "name": "clientContact",
+          "type": "string",
+          "required": true,
+          "description": "Client contact information"
+        },
+        {
+          "name": "incidentDate",
+          "type": "string",
+          "required": true,
+          "description": "Date of incident"
+        },
+        {
+          "name": "incidentType",
+          "type": "string",
+          "required": true,
+          "description": "Type of incident"
+        },
+        {
+          "name": "workflowData",
+          "type": "object",
+          "required": false,
+          "description": "Additional intake details"
+        }
+      ],
+      "outputs": {
+        "caseFile": "Complete case intake file",
+        "factChecker": "Intake verification with SOL check"
+      },
+      "samplePayload": {
+        "caseId": "NEW-INTAKE-001",
+        "clientName": "Jane Smith",
+        "clientContact": "jane.smith@example.com",
+        "incidentDate": "2024-03-15",
+        "incidentType": "Slip and Fall",
+        "userId": "user123",
+        "workflowData": {
+          "incidentDescription": "Client slipped on wet floor at grocery store",
+          "initialDocuments": ["incident report", "photos"]
+        }
+      }
+    }
+  ]
+}

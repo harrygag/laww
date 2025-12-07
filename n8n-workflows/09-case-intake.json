@@ -1,0 +1,141 @@
+{
+  "name": "Case Intake Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "case-intake",
+        "responseMode": "responseNode",
+        "options": {"rawBody": true}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "case-intake-webhook"
+    },
+    {
+      "parameters": {
+        "functionCode": "const apiKey = $input.item.json.headers['x-api-key'];\nif (apiKey !== 'laww-webhook-secret-2025') throw new Error('Unauthorized');\nconst { caseId, workflowData, userId } = $input.item.json.body;\nif (!caseId || !userId) throw new Error('Missing required fields');\nreturn { caseId, userId, workflowData: workflowData || {}, timestamp: new Date().toISOString() };"
+      },
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://firestore.googleapis.com/v1/projects/laww-aecab/databases/(default)/documents/cases/={{$json.caseId}}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi"
+      },
+      "name": "Fetch Case Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const f = $input.item.json.fields || {};\nreturn {\n  caseId: $input.item.json.name.split('/').pop(),\n  clientName: f.clientName?.stringValue || '',\n  clientContact: f.clientContact?.stringValue || '',\n  incidentDate: f.incidentDate?.stringValue || '',\n  incidentType: f.incidentType?.stringValue || '',\n  incidentDescription: f.incidentDescription?.stringValue || '',\n  initialDocuments: f.initialDocuments?.arrayValue?.values?.map(v => v.stringValue) || [],\n  userId: $node['Validate Input'].json.userId,\n  workflowData: $node['Validate Input'].json.workflowData\n};"
+      },
+      "name": "Transform Case Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 4096},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Create comprehensive case intake file for new personal injury case.\\n\\nCase: ${$json.caseId}\\nClient: ${$json.clientName}\\nContact: ${$json.clientContact}\\nIncident Date: ${$json.incidentDate}\\nIncident Type: ${$json.incidentType}\\nDescription: ${$json.incidentDescription}\\n\\nInitial Documents:\\n${JSON.stringify($json.initialDocuments, null, 2)}\\n\\nAdditional Intake Info:\\n${JSON.stringify($json.workflowData, null, 2)}\\n\\nCreate case file with:\\n1. Case summary\\n2. Key dates and deadlines\\n3. Parties involved\\n4. Initial assessment\\n5. Recommended next steps\\n6. Document checklist\\n7. Statute of limitations calculation\\n\\nReturn JSON:\\n{\\n  \"summary\": \"...\",\\n  \"keyDates\": [{\"type\": \"...\", \"date\": \"...\", \"description\": \"...\"}],\\n  \"parties\": [{\"name\": \"...\", \"role\": \"...\", \"contact\": \"...\"}],\\n  \"assessment\": {\"liability\": \"...\", \"damages\": \"...\", \"viability\": \"high/medium/low\"},\\n  \"nextSteps\": [],\\n  \"documentChecklist\": [],\\n  \"statuteOfLimitations\": {\"date\": \"...\", \"daysRemaining\": 0, \"urgency\": \"...\"}\\n}`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Primary Agent - Create Case File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const resp = $input.item.json;\nconst text = resp.content?.[0]?.text || '{}';\nlet caseFile;\ntry {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  caseFile = JSON.parse(match ? match[0] : text);\n} catch (e) {\n  caseFile = { summary: '', keyDates: [], parties: [], assessment: {}, nextSteps: [], documentChecklist: [], statuteOfLimitations: {} };\n}\nreturn { caseId: $node['Transform Case Data'].json.caseId, caseFile, caseData: $node['Transform Case Data'].json };"
+      },
+      "name": "Extract Case File",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "anthropic-version", "value": "2023-06-01"},
+            {"name": "x-api-key", "value": "={{$credentials.apiKey}}"}
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {"name": "model", "value": "claude-3-5-sonnet-20241022"},
+            {"name": "max_tokens", "value": 2048},
+            {"name": "messages", "value": "={{[{\"role\": \"user\", \"content\": `Verify case intake file for statute of limitations accuracy.\\n\\nCase File:\\n${JSON.stringify($json.caseFile, null, 2)}\\n\\nIncident Date: ${$json.caseData.incidentDate}\\nIncident Type: ${$json.caseData.incidentType}\\n\\nVerify:\\n1. Statute of limitations calculation is correct for Texas\\n2. Incident type matches SOL calculation\\n3. Urgency assessment is appropriate\\n4. Key dates are accurate\\n5. No critical information missing\\n\\nJSON response:\\n{\\n  \"status\": \"APPROVED\" or \"REVISION_NEEDED\",\\n  \"solAccurate\": true/false,\\n  \"solExplanation\": \"...\",\\n  \"issues\": [],\\n  \"suggestions\": [],\\n  \"confidence\": 0-100\\n}`}]}}"
+            }
+          ]
+        }
+      },
+      "name": "Fact Checker - Verify SOL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const resp = $input.item.json;\nconst text = resp.content?.[0]?.text || '{}';\nlet factChecker;\ntry {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  factChecker = JSON.parse(match ? match[0] : text);\n} catch (e) {\n  factChecker = { status: 'ERROR', solAccurate: false, solExplanation: '', issues: [], suggestions: [], confidence: 0 };\n}\nreturn { status: 'success', result: { caseFile: $node['Extract Case File'].json.caseFile, caseId: $node['Extract Case File'].json.caseId }, factChecker };"
+      },
+      "name": "Format Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}"
+      },
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1850, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {"main": [[{"node": "Validate Input", "type": "main", "index": 0}]]},
+    "Validate Input": {"main": [[{"node": "Fetch Case Data", "type": "main", "index": 0}]]},
+    "Fetch Case Data": {"main": [[{"node": "Transform Case Data", "type": "main", "index": 0}]]},
+    "Transform Case Data": {"main": [[{"node": "Primary Agent - Create Case File", "type": "main", "index": 0}]]},
+    "Primary Agent - Create Case File": {"main": [[{"node": "Extract Case File", "type": "main", "index": 0}]]},
+    "Extract Case File": {"main": [[{"node": "Fact Checker - Verify SOL", "type": "main", "index": 0}]]},
+    "Fact Checker - Verify SOL": {"main": [[{"node": "Format Response", "type": "main", "index": 0}]]},
+    "Format Response": {"main": [[{"node": "Webhook Response", "type": "main", "index": 0}]]}
+  }
+}
